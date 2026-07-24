@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lisa-disk-image-tool"
-version = "0.1.0"
+version = "0.1.1"
 description = "Create, browse, and extract Apple Lisa LOS 3.0 DC42 floppy images."
 readme = "README.md"
 requires-python = ">=3.10"

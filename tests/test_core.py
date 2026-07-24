@@ -8,8 +8,11 @@ import tempfile
 import unittest
 
 from lisa_disk_tool.core import (
+    TEXT_HEADER_SIZE,
+    TEXT_PAGE_SIZE,
     LisaDiskError,
     LisaDiskImage,
+    _decode_text,
     create_image,
     dc42_checksum,
     lisa_name_from_filename,
@@ -54,6 +57,46 @@ class CoreUnitTests(unittest.TestCase):
             self.assertFalse(payload.is_text)
             self.assertEqual(payload.stored_data[: len(binary_bytes)], binary_bytes)
             self.assertEqual(len(payload.stored_data) % 512, 0)
+
+    def test_text_lines_never_cross_page_boundaries(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            text = Path(temporary) / "PAGED.TEXT"
+            host_lines = [
+                b"A" * 700,
+                b"B" * 400,
+                b"    INDENTED LINE",
+                b"END.",
+            ]
+            text.write_bytes(b"\r\n".join(host_lines) + b"\r\n")
+
+            source = prepare_source_files([text])[0]
+            pages = source.stored_data[TEXT_HEADER_SIZE:]
+            self.assertEqual(len(pages) % TEXT_PAGE_SIZE, 0)
+
+            page_chunks = [
+                pages[offset : offset + TEXT_PAGE_SIZE]
+                for offset in range(0, len(pages), TEXT_PAGE_SIZE)
+            ]
+            self.assertEqual(page_chunks[0].rstrip(b"\0"), host_lines[0] + b"\r")
+            self.assertTrue(page_chunks[1].startswith(host_lines[1] + b"\r"))
+            self.assertEqual(
+                _decode_text(source.stored_data),
+                b"\r".join(host_lines) + b"\r",
+            )
+
+    def test_rejects_a_line_larger_than_a_text_page(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            text = Path(temporary) / "TOO-LONG.TEXT"
+            text.write_bytes(b"X" * TEXT_PAGE_SIZE + b"\r\n")
+            with self.assertRaises(LisaDiskError):
+                prepare_source_files([text])
+
+    def test_decode_text_expands_workshop_indentation(self) -> None:
+        raw = (
+            b"\0" * TEXT_HEADER_SIZE
+            + b"\x10\x24INDENTED\rEND.".ljust(TEXT_PAGE_SIZE, b"\0")
+        )
+        self.assertEqual(_decode_text(raw), b"    INDENTED\rEND.")
 
     def test_duplicate_converted_names_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -108,4 +151,3 @@ class LocalTemplateIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-

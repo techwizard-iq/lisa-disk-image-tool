@@ -1,6 +1,6 @@
 """Core reader/writer for 400 KB Apple Lisa LOS 3.0 DC42 images.
 
-Version 0.1 intentionally targets the single-leaf catalog used by 400 KB
+Version 0.1.1 intentionally targets the single-leaf catalog used by 400 KB
 diskettes.  It can browse/extract an existing image and create a populated
 image from the supplied Lisa-formatted blank template.
 """
@@ -21,6 +21,8 @@ SECTOR_COUNT = 800
 DATA_SIZE = SECTOR_COUNT * SECTOR_SIZE
 TAGS_SIZE = SECTOR_COUNT * TAG_SIZE
 IMAGE_SIZE = HEADER_SIZE + DATA_SIZE + TAGS_SIZE
+TEXT_HEADER_SIZE = 1024
+TEXT_PAGE_SIZE = 1024
 
 FS_BLOCK0 = 28
 LOGICAL_PAGE_COUNT = 772
@@ -127,14 +129,70 @@ def _validate_lisa_name(name: str) -> None:
 
 
 def _convert_text(content: bytes) -> bytes:
+    """Convert host text into Lisa Workshop's paged TEXT representation.
+
+    Lisa text records use CR line endings and 1024-byte text pages after a
+    1024-byte editor header. A logical line must never cross a text-page
+    boundary; unused bytes at the end of each page are filled with NULs.
+    """
     if content.endswith(b"\xFF"):
         content = content[:-1]
     content = content.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-    content = content.replace(b"\n", b"\r")
-    padded_size = ((len(content) + 1023) // 1024) * 1024
-    if padded_size == 0:
-        padded_size = 1024
-    return b"\0" * 1024 + content.ljust(padded_size, b"\0")
+
+    parts = content.split(b"\n")
+    records = [line + b"\r" for line in parts[:-1]]
+    if parts[-1]:
+        records.append(parts[-1])
+
+    pages: list[bytes] = []
+    page = bytearray()
+    for record in records:
+        if len(record) > TEXT_PAGE_SIZE:
+            raise LisaDiskError(
+                "A line in a .TEXT file is longer than one Lisa text page "
+                f"({TEXT_PAGE_SIZE - 1} characters maximum)."
+            )
+        if len(page) + len(record) > TEXT_PAGE_SIZE:
+            pages.append(bytes(page).ljust(TEXT_PAGE_SIZE, b"\0"))
+            page.clear()
+        page.extend(record)
+
+    pages.append(bytes(page).ljust(TEXT_PAGE_SIZE, b"\0"))
+    return b"\0" * TEXT_HEADER_SIZE + b"".join(pages)
+
+
+def _decode_text(raw: bytes) -> bytes:
+    """Remove Lisa TEXT paging and expand optional leading-space compression."""
+    if len(raw) < TEXT_HEADER_SIZE:
+        raise LisaDiskError("The file is too short to be a Lisa TEXT file.")
+
+    text_pages = raw[TEXT_HEADER_SIZE:]
+    packed = bytearray()
+    for offset in range(0, len(text_pages), TEXT_PAGE_SIZE):
+        packed.extend(text_pages[offset : offset + TEXT_PAGE_SIZE].rstrip(b"\0"))
+
+    # The Workshop Editor may encode indentation as DLE followed by
+    # (0x20 + number_of_spaces). Pascal-written files can contain literal
+    # spaces, so both forms are accepted.
+    result = bytearray()
+    at_line_start = True
+    index = 0
+    while index < len(packed):
+        value = packed[index]
+        if (
+            at_line_start
+            and value == 0x10
+            and index + 1 < len(packed)
+            and packed[index + 1] >= 0x20
+        ):
+            result.extend(b" " * (packed[index + 1] - 0x20))
+            index += 2
+            at_line_start = False
+            continue
+        result.append(value)
+        at_line_start = value == 0x0D
+        index += 1
+    return bytes(result)
 
 
 def _pad_binary(content: bytes) -> bytes:
@@ -353,9 +411,12 @@ class LisaDiskImage:
         if text_mode is None:
             text_mode = info.name.upper().endswith(".TEXT")
         if text_mode:
-            if len(raw) < 1024:
-                raise LisaDiskError(f'"{info.name}" is too short to be a Lisa TEXT file.')
-            raw = raw[1024:].rstrip(b"\0")
+            try:
+                raw = _decode_text(raw)
+            except LisaDiskError as exc:
+                raise LisaDiskError(
+                    f'"{info.name}" is too short to be a Lisa TEXT file.'
+                ) from exc
             raw = raw.replace(b"\r", os.linesep.encode("ascii"))
         return raw
 

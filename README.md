@@ -24,7 +24,8 @@ developers moving source files between modern systems and Lisa Workshop.
 - Convert modern text files to Lisa Workshop `.TEXT` format:
   - 1024-byte Lisa text header
   - CR line endings
-  - 1024-byte content padding
+  - 1024-byte text pages with logical lines kept inside page boundaries
+  - Per-page NUL padding
 - Convert host names such as `MINESWEEPER-MAIN.TEXT` to
   `MINESWEEPER/MAIN.TEXT`.
 - Preserve binary files byte-for-byte during round trips.
@@ -131,7 +132,7 @@ compatible blank template.
 
 ## Supported format and limitations
 
-Version 0.1.0 supports:
+Version 0.1.1 supports:
 
 - DiskCopy 4.2 images
 - 400 KB GCR media

@@ -12,6 +12,21 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Drag-and-drop support.
 - Additional Lisa filesystem validation.
 
+## [0.1.1] - 2026-07-24
+
+### Fixed
+
+- Prevented logical lines in Lisa Workshop `.TEXT` files from crossing
+  1024-byte text-page boundaries. Split lines could be misread as invalid
+  source code by the Lisa Pascal Compiler.
+- Removed NUL padding from each text page during extraction instead of only
+  trimming the end of the complete file.
+
+### Added
+
+- Regression tests for text-page boundaries, oversized lines, and Workshop
+  indentation decoding.
+
 ## [0.1.0] - 2026-07-24
 
 ### Added
@@ -29,4 +44,3 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Disk images and Apple software are intentionally excluded.
 - Users must provide their own legally obtained blank template.
-
