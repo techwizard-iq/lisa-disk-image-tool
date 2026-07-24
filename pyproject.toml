@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lisa-disk-image-tool"
+version = "0.1.0"
+description = "Create, browse, and extract Apple Lisa LOS 3.0 DC42 floppy images."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+  { name = "Sadiq (QaisarTek)" }
+]
+keywords = [
+  "apple-lisa",
+  "dc42",
+  "disk-image",
+  "emulation",
+  "lisaem",
+  "retrocomputing"
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Environment :: Win32 (MS Windows)",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: System :: Archiving",
+  "Topic :: System :: Emulators"
+]
+dependencies = []
+
+[project.scripts]
+lisa-disk-tool = "lisa_disk_tool.cli:main"
+
+[project.gui-scripts]
+lisa-disk-tool-gui = "lisa_disk_tool.gui:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

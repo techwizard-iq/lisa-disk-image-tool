@@ -1,0 +1,35 @@
+__pycache__/
+*.py[cod]
+*$py.class
+
+.venv/
+venv/
+env/
+
+build/
+dist/
+*.egg-info/
+*.spec
+
+.coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Disk images are intentionally not distributed by this project.
+*.dc42
+*.image
+*.img
+*.dmg
+*.scp
+
+# Release archives and local output.
+*.zip
+*.7z
+*.log
+
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
